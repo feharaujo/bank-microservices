@@ -11,4 +11,6 @@ interface IAccountsService {
     fun updateAccount(newCustomerDTO: CustomerDTO): Boolean
 
     fun deleteAccount(mobileNumber: String): Boolean
+
+    fun updateCommunicationStatus(accountNumber: Long): Boolean
 }

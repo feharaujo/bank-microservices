@@ -1,45 +1,33 @@
-### Build and Push to docker hub
-# Define the variable at the beginning
-TAG=s11
+#!/usr/bin/env bash
+### Build the Docker images into the local Docker daemon, and optionally push them to Docker Hub.
+# Usage (from any folder):
+#   ./scripts/buildPushImages.sh                    build all services
+#   ./scripts/buildPushImages.sh accounts message   build only the named services
+#   ./scripts/buildPushImages.sh --push             build, then push each image (run `docker login` first)
+# The tag is IMAGE_TAG from docker-compose/.env, so the images always match what docker compose runs.
+set -euo pipefail
 
-cd ..
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TAG="$(grep -m1 '^IMAGE_TAG=' "$ROOT/docker-compose/.env" | cut -d= -f2 | tr -d '\r')"
+PUSH=false
+SERVICES=()
 
-cd accounts
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/accounts:$TAG
+for arg in "$@"; do
+  case "$arg" in
+    --push) PUSH=true ;;
+    *) SERVICES+=("$arg") ;;
+  esac
+done
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(configserver eurekaserver accounts loans cards gatewayserver message)
 
-cd ..
-
-cd cards
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/cards:$TAG
-
-cd ..
-
-cd loans
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/loans:$TAG
-
-cd ..
-
-cd configserver
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/configserver:$TAG
-
-cd ..
-
-cd eurekaserver
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/eurekaserver:$TAG
-
-cd ..
-
-cd gatewayserver
-mvn install
-mvn compile jib:dockerBuild
-docker image push docker.io/fearaujo/gatewayserver:$TAG
+for service in "${SERVICES[@]}"; do
+  image="fearaujo/$service:$TAG"
+  echo "==> Building $image"
+  # -Dimage overrides <to><image> in pom.xml.
+  (cd "$ROOT/$service" && ./mvnw -q compile jib:dockerBuild -Dimage="$image")
+  if [[ "$PUSH" == true ]]; then
+    echo "==> Pushing $image"
+    docker push "$image"
+  fi
+done
+echo "==> Done: ${SERVICES[*]} ($TAG)"
