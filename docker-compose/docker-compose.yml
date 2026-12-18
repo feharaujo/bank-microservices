@@ -8,28 +8,36 @@ name: araujobank
 services:
 
   # Infrastructure
-  rabbitmq:
-    image: rabbitmq:4-management
-    container_name: "rabbitmq"
+  kafka:
+    image: apache/kafka:4.4.0
+    container_name: kafka
     ports:
-      - "5672:5672"
-      - "15672:15672"
-    deploy:
-      resources:
-        limits:
-          memory: 512m
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     healthcheck:
-      test: rabbitmq-diagnostics check_port_connectivity
+      test: ["CMD-SHELL", "nc -z kafka 9092 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 5s
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in the env file}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in the env file}
     extends:
-      file: common-config.yml
       service: network-deploy-services
+      file: common-config.yml
 
   redis:
     image: "redis"
@@ -115,7 +123,7 @@ services:
     depends_on:
       accountsdb:
         condition: service_healthy
-      rabbitmq:
+      kafka:
         condition: service_healthy
     extends:
       service: microservice-eureka-config
@@ -123,6 +131,7 @@ services:
     environment:
       SPRING_APPLICATION_NAME: "accounts"
       SPRING_DATASOURCE_URL: jdbc:mysql://accountsdb:3306/accountsdb
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS: "kafka:9092"
       # The agent jar is in the image (accounts/pom.xml). OTEL_ENABLED=false keeps it off when tempo is not running.
       JAVA_TOOL_OPTIONS: "-javaagent:/app/libs/opentelemetry-javaagent-2.31.1.jar"
       OTEL_JAVAAGENT_ENABLED: ${OTEL_ENABLED:-false}
@@ -152,23 +161,6 @@ services:
       SPRING_APPLICATION_NAME: "loans"
       #containers are in the same network that's why we can use the original port
       SPRING_DATASOURCE_URL: jdbc:mysql://loansdb:3306/loansdb
-
-#  loans2:
-#    image: "fearaujo/loans:${IMAGE_TAG}"
-#    container_name: loans2
-#    ports:
-#      - "8091:8090"
-#    healthcheck:
-#      test: "curl --fail --silent localhost:8091/actuator/health/readiness | grep UP || exit 1"
-#    depends_on:
-#      loansdb:
-#        condition: service_healthy
-#    extends:
-#      service: microservice-eureka-config
-#      file: common-config.yml
-#    environment:
-#      SPRING_APPLICATION_NAME: "loans"
-#      SPRING_DATASOURCE_URL: jdbc:mysql://loansdb:3306/loansdb
 
   cards:
     image: "fearaujo/cards:${IMAGE_TAG:?set IMAGE_TAG in the env file}"
@@ -219,11 +211,13 @@ services:
     image: "fearaujo/message:${IMAGE_TAG:?set IMAGE_TAG in the env file}"
     container_name: "message"
     depends_on:
-      rabbitmq:
+      kafka:
         condition: service_healthy
     extends:
       service: microservice-base-config
       file: common-config.yml
+    environment:
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS: "kafka:9092"
 
   # Observability (profile: observability)
   read:
