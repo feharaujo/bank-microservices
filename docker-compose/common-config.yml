@@ -16,7 +16,6 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
 
-
   microservice-base-config:
     extends:
       service: network-deploy-services
@@ -26,10 +25,8 @@ services:
           memory: 512M
     environment:
       SPRING_RABBITMQ_HOST: rabbitmq
-      JAVA_TOOL_OPTIONS: "-javaagent:/app/libs/opentelemetry-javaagent-1.65.0.jar"
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
-      OTEL_METRICS_EXPORTER: none
-      OTEL_LOGS_EXPORTER: none
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS}
 
   microservice-configserver-config:
     extends:
@@ -38,7 +35,7 @@ services:
       configserver:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: default
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-default}
       SPRING_CONFIG_IMPORT: "configserver:http://configserver:8071/"
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root

@@ -19,7 +19,11 @@ class Accounts(
     var accountType: String? = null,
 
     @Column(name = "branch_address")
-    var branchAddress: String? = null
+    var branchAddress: String? = null,
+
+    @Column(name = "communication_sw")
+    var communicationSw: Boolean? = null
+
 ) : BaseEntity() {
     override fun toString(): String {
         return "Accounts(customerId=$customerId, accountNumber=$accountNumber, accountType=$accountType, branchAddress=$branchAddress, " +

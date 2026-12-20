@@ -1,0 +1,34 @@
+@fullPath = http://localhost:9010
+
+### SMS
+POST {{fullPath}}/sms
+Content-Type: application/json
+
+{
+  "accountNumber": 123498765,
+  "name": "Felipe",
+  "email": "fetrova@gmail.com",
+  "mobileNumber": "1234567890"
+}
+
+### Email
+POST {{fullPath}}/email
+Content-Type: application/json
+
+{
+  "accountNumber": 123498765,
+  "name": "Felipe",
+  "email": "fetrova@gmail.com",
+  "mobileNumber": "1234567890"
+}
+
+### Email & SMS
+POST {{fullPath}}/emailsms
+Content-Type: application/json
+
+{
+  "accountNumber": 123498765,
+  "name": "Felipe",
+  "email": "fetrova@gmail.com",
+  "mobileNumber": "1234567890"
+}
